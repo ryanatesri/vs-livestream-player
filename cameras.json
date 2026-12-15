@@ -1,0 +1,122 @@
+[
+  {
+    "id": "7a0155fb02510075004d823633235daa",
+    "num": 1,
+    "name": "I-495 & Old Georgetown Rd (MD 187)(CAM 38)",
+    "hls": "https://strmr5.sha.maryland.gov/rtplive/7a0155fb02510075004d823633235daa/playlist.m3u8",
+    "direction": 50,
+    "hfov": 55,
+    "tilt": -50,
+    "height": 47,
+    "lon": -77.119755,
+    "lat": 39.015687
+  },
+  {
+    "id": "3c013258006300f20047833633235daa",
+    "num": 2,
+    "name": "MD 295 AT MD 175",
+    "hls": "https://strmr5.sha.maryland.gov/rtplive/3c013258006300f20047833633235daa/playlist.m3u8",
+    "direction": 35,
+    "hfov": 60,
+    "tilt": -35,
+    "height": 45,
+    "lon": -76.755672,
+    "lat": 39.140334
+  },
+  {
+    "id": "1b00c8e9008000160057fa36c4235c0a",
+    "num": 3,
+    "name": "US 340 AT MD 17",
+    "hls": "https://strmr3.sha.maryland.gov/rtplive/1b00c8e9008000160057fa36c4235c0a/playlist.m3u8",
+    "direction": 245,
+    "hfov": 70,
+    "tilt": -40,
+    "height": 41,
+    "lon": -77.64032,
+    "lat": 39.33974
+  },
+  {
+    "id": "3b0121f4017600da0058fa36c4235c0a",
+    "num": 4,
+    "name": "I-695 AT DULANEY VALLEY RD",
+    "hls": "https://strmr5.sha.maryland.gov/rtplive/3b0121f4017600da0058fa36c4235c0a/playlist.m3u8",
+    "direction": 270,
+    "hfov": 75,
+    "tilt": -60,
+    "height": 38,
+    "lon": -76.600746,
+    "lat": 39.412781
+  },
+  {
+    "id": "00012848007300bc004c823633235daa",
+    "num": 5,
+    "name": "I-97 AT NEW CUT ROAD",
+    "hls": "https://strmr5.sha.maryland.gov/rtplive/00012848007300bc004c823633235daa/playlist.m3u8",
+    "direction": 160,
+    "hfov": 90,
+    "tilt": -50,
+    "height": 34,
+    "lon": -76.641652,
+    "lat": 39.128564
+  },
+  {
+    "id": "3b00149c00e000a6004e3436c4235c0a",
+    "num": 6,
+    "name": "I-695 N OF Ex 17 at Dogwood Rd",
+    "hls": "https://strmr5.sha.maryland.gov/rtplive/3b00149c00e000a6004e3436c4235c0a/playlist.m3u8",
+    "direction": 0,
+    "hfov": 70,
+    "tilt": -50,
+    "height": 41,
+    "lon": -76.744412,
+    "lat": 39.323887
+  },
+  {
+    "id": "3d01ab5800f700d700437a45351f0214",
+    "num": 7,
+    "name": "I-695 AT LIBERTY RD",
+    "hls": "https://strmr5.sha.maryland.gov/rtplive/3d01ab5800f700d700437a45351f0214/playlist.m3u8",
+    "direction": 315,
+    "hfov": 70,
+    "tilt": -50,
+    "height": 50,
+    "lon": -76.745262,
+    "lat": 39.34867
+  },
+  {
+    "id": "6d016664005400990060d336c4235c0a",
+    "num": 8,
+    "name": "US 50 AT HINERS LN",
+    "hls": "https://strmr3.sha.maryland.gov/rtplive/6d016664005400990060d336c4235c0a/playlist.m3u8",
+    "direction": 90,
+    "hfov": 88,
+    "tilt": -25,
+    "height": 45,
+    "lon": -76.060365,
+    "lat": 38.839769
+  },
+  {
+    "id": "2401925800f700d700437a45351f0214",
+    "num": 9,
+    "name": "I-95/495 N OF MD 201",
+    "hls": "https://strmr5.sha.maryland.gov/rtplive/2401925800f700d700437a45351f0214/playlist.m3u8",
+    "direction": 103,
+    "hfov": 80,
+    "tilt": -45,
+    "height": 39,
+    "lon": -76.901597,
+    "lat": 39.010034
+  },
+  {
+    "id": "5d015d6900ab00360060d336c4235c0a",
+    "num": 10,
+    "name": "US 29 S AT MD 32",
+    "hls": "https://strmr3.sha.maryland.gov/rtplive/5d015d6900ab00360060d336c4235c0a/playlist.m3u8",
+    "direction": 180,
+    "hfov": 70,
+    "tilt": -35,
+    "height": 42,
+    "lon": -76.874711,
+    "lat": 39.181291
+  }
+]

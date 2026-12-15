@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Camera feed</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
+  <style>
+    :root {
+      --brand: #003B5C; --page: #071824; --surface: #0C2231; --surface-alt: #123247; --accent: #F2A900;
+      --text: #F4F7F9; --muted: #AFC3CF; --border: #28495B; --focus: #8BD3FF;
+      --critical: #D9364F; --warning: #F2C94C; --unknown: #8796A0;
+    }
+    html, body { margin: 0; height: 100%; background: var(--page); color: var(--text); font-family: "Avenir Next", "Segoe UI", Arial, sans-serif; }
+    #app { display: flex; flex-direction: column; height: 100%; }
+    #bar { flex: 0 0 auto; display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.75rem; background: var(--surface-alt); border-bottom: 1px solid var(--border); font-size: 0.8125rem; min-width: 0; }
+    #badge { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.06em; padding: 0.15rem 0.45rem; border-radius: 3px; background: var(--unknown); color: #071824; }
+    #badge::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
+    #badge.live { background: var(--critical); color: #fff; }
+    #badge.behind { background: var(--warning); color: #071824; }
+    #title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    #stage { flex: 1 1 auto; min-height: 0; position: relative; background: #000; }
+    video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+    #message { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 0.75rem; align-items: center; justify-content: center; padding: 1rem; text-align: center; font-size: 0.875rem; color: var(--muted); background: var(--surface); }
+    #message.error { color: #ff9aa8; }
+    #meta { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; padding: 0.35rem 0.75rem; font-size: 0.75rem; color: var(--muted); background: var(--surface); border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+    #meta b { color: var(--text); font-weight: 600; }
+    .btn { font: inherit; font-size: 0.75rem; padding: 0.25rem 0.7rem; border: 1px solid var(--accent); border-radius: 4px; background: transparent; color: var(--accent); font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <div id="bar">
+      <span id="badge">NO CAMERA</span>
+      <span id="title">Camera feed</span>
+      <button id="go-live" class="btn" type="button" hidden>Go live</button>
+    </div>
+    <div id="stage">
+      <video id="video" muted playsinline controls autoplay aria-label="Camera feed"></video>
+      <div id="message" role="status">Click a camera on the map to see its live feed.</div>
+    </div>
+    <div id="meta" hidden></div>
+  </main>
+  <script src="camera.js?v=20261215a"></script>
+</body>
+</html>
