@@ -71,12 +71,14 @@ const renderTelemetry = (metadata) => {
   telemetryList.replaceChildren(...definitionRows(rows))
 }
 
-const [VideoLayer, esriId, OAuthInfo, reactiveUtils, projectModule] = await $arcgis.import([
+const [VideoLayer, esriId, OAuthInfo, reactiveUtils, projectModule, Graphic, GraphicsLayer] = await $arcgis.import([
   '@arcgis/core/layers/VideoLayer.js',
   '@arcgis/core/identity/IdentityManager.js',
   '@arcgis/core/identity/OAuthInfo.js',
   '@arcgis/core/core/reactiveUtils.js',
-  '@arcgis/core/geometry/operators/projectOperator.js'
+  '@arcgis/core/geometry/operators/projectOperator.js',
+  '@arcgis/core/Graphic.js',
+  '@arcgis/core/layers/GraphicsLayer.js'
 ])
 const projectOperator = projectModule.default ?? projectModule
 
@@ -322,6 +324,201 @@ async function connect () {
   }
 }
 
+// ---- traffic camera mode: index.html?cam=<StreamId>&hls=<HlsUrl> ----
+// The Experience Builder embed fills these from the camera selected on its map. Empty values (nothing selected,
+// or an unresolved {Field} token) fall back to the Video Server stream.
+const cleanParam = (name) => {
+  const v = (params.get(name) ?? '').trim()
+  return /^\{.*\}$/.test(v) ? '' : v
+}
+const cameraId = cleanParam('cam')
+const cameraHls = cleanParam('hls')
+const zoomCameraButton = document.getElementById('zoom-camera')
+const backButton = document.getElementById('back-to-stream')
+const HLS_JS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js'
+const COLORS = { camera: [242, 169, 0], selected: [217, 54, 79], outline: [255, 255, 255] }
+
+function loadScript (src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    s.src = src
+    s.onload = resolve
+    s.onerror = () => reject(new Error(`could not load ${src}`))
+    document.head.appendChild(s)
+  })
+}
+
+// Point `meters` from (lon, lat) along `bearing` degrees from north, on a sphere.
+function destination (lon, lat, bearing, meters) {
+  const R = 6371008.8, d = meters / R, t = (bearing * Math.PI) / 180
+  const p1 = (lat * Math.PI) / 180, l1 = (lon * Math.PI) / 180
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(t))
+  const l2 = l1 + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2))
+  return [(l2 * 180) / Math.PI, (p2 * 180) / Math.PI]
+}
+
+function cameraGraphics (cam) {
+  const sr = { wkid: 4326 }
+  const point = { type: 'point', x: cam.lon, y: cam.lat, spatialReference: sr }
+  const out = { point: new Graphic({ geometry: point, attributes: { id: cam.id }, symbol: { type: 'simple-marker', style: 'circle', size: 14, color: COLORS.selected, outline: { color: COLORS.outline, width: 2 } } }) }
+  if (cam.direction != null && cam.hfov && cam.distance) {
+    const ring = [[cam.lon, cam.lat]]
+    for (let i = 0; i <= 24; i++) ring.push(destination(cam.lon, cam.lat, cam.direction - cam.hfov / 2 + (cam.hfov * i) / 24, cam.distance))
+    ring.push([cam.lon, cam.lat])
+    out.wedge = new Graphic({ geometry: { type: 'polygon', rings: [ring], spatialReference: sr }, symbol: { type: 'simple-fill', color: [...COLORS.selected, 0.22], outline: { color: [...COLORS.selected, 0.9], width: 1.5 } } })
+    out.line = new Graphic({ geometry: { type: 'polyline', paths: [[[cam.lon, cam.lat], destination(cam.lon, cam.lat, cam.direction, cam.distance)]], spatialReference: sr }, symbol: { type: 'simple-line', color: COLORS.outline, width: 2, style: 'dash' } })
+  }
+  return out
+}
+
+function cameraTelemetryRows (cam) {
+  const deg = (v) => num(v, 0, '°')
+  return [
+    { label: 'Camera', value: cam.num != null ? `#${cam.num}` : null },
+    { label: 'Location', value: cam.name },
+    { label: 'Direction', value: num(cam.direction, 0, '° from north') },
+    { label: 'Tilt', value: deg(cam.tilt) },
+    { label: 'Height', value: num(cam.height, 0, ' m') },
+    { label: 'Horizontal field of view', value: deg(cam.hfov) },
+    { label: 'Vertical field of view', value: deg(cam.vfov) },
+    { label: 'View distance', value: num(cam.distance, 0, ' m') },
+    { label: 'Sensor relative azimuth', value: deg(cam.azimuth) },
+    { label: 'Sensor relative elevation', value: deg(cam.elevation) },
+    { label: 'Sensor relative roll', value: deg(cam.roll) },
+    { label: 'Latitude', value: num(cam.lat, 6, '°') },
+    { label: 'Longitude', value: num(cam.lon, 6, '°') },
+    { label: 'Stream id', value: cam.id }
+  ].filter((r) => r.value != null && r.value !== '')
+}
+
+function isAllowedHls (url, knownHosts) {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' && /\.m3u8$/i.test(u.pathname) && (knownHosts.has(u.host) || /\.sha\.maryland\.gov$/i.test(u.host))
+  } catch { return false }
+}
+
+const cameraUrl = (cam) => `${location.pathname}?cam=${encodeURIComponent(cam.id)}&hls=${encodeURIComponent(cam.hls)}`
+
+async function startCamera () {
+  let cameras = []
+  try {
+    const r = await fetch('cameras.json?v=20261215b', { cache: 'no-cache' })
+    if (r.ok) cameras = await r.json()
+  } catch { /* the hls parameter still works without the list */ }
+  const knownHosts = new Set(cameras.map((c) => { try { return new URL(c.hls).host } catch { return '' } }))
+  const cam = cameras.find((c) => c.id === cameraId) ?? cameras.find((c) => c.hls === cameraHls) ??
+    (isAllowedHls(cameraHls, knownHosts) ? { id: cameraId, name: 'Traffic camera', hls: cameraHls } : null)
+
+  backButton.hidden = false
+  backButton.onclick = () => { location.href = location.pathname }
+  document.getElementById('panel-title').textContent = 'Camera telemetry'
+  if (!cam?.hls) {
+    showMessage('This camera has no playable feed.', { error: true })
+    setLive('offline', 'No feed for this camera')
+    return
+  }
+  document.title = `${cam.name} - Camera feed`
+  telemetryList.replaceChildren(...definitionRows(cameraTelemetryRows(cam)))
+
+  // Map: every camera, with the selected one's view wedge and line of sight. Click a camera to switch.
+  const view = mapEl.view
+  const others = new GraphicsLayer({ title: 'Traffic cameras', listMode: 'hide' })
+  const selected = new GraphicsLayer({ title: 'Selected camera', listMode: 'hide' })
+  for (const c of cameras) {
+    if (c.id === cam.id || c.lon == null) continue
+    others.add(new Graphic({ geometry: { type: 'point', x: c.lon, y: c.lat, spatialReference: { wkid: 4326 } }, attributes: { id: c.id }, symbol: { type: 'simple-marker', style: 'circle', size: 10, color: COLORS.camera, outline: { color: COLORS.outline, width: 1.5 } } }))
+  }
+  const g = cam.lon != null ? cameraGraphics(cam) : null
+  if (g) selected.addMany([g.wedge, g.line, g.point].filter(Boolean))
+  mapEl.map.addMany([others, selected])
+  view.on('click', async (event) => {
+    const hit = (await view.hitTest(event, { include: [others] })).results[0]?.graphic
+    const next = hit && cameras.find((c) => c.id === hit.attributes?.id)
+    if (next) location.href = cameraUrl(next)
+  })
+
+  const zoomToCamera = async () => {
+    if (!g) return
+    try {
+      if (g.wedge) await view.goTo(g.wedge.geometry.extent.clone().expand(1.4))
+      else await view.goTo({ target: g.point.geometry, scale: 3000 })
+    } catch { /* interrupted */ }
+  }
+  if (g) {
+    zoomCameraButton.hidden = false
+    zoomCameraButton.onclick = zoomToCamera
+    zoomButton.text = zoomButton.title = 'Zoom to camera'
+    zoomButton.hidden = false
+    zoomButton.addEventListener('click', zoomToCamera)
+    // Start with every camera in view, the selected one highlighted; "Zoom to camera" goes in close.
+    try { await view.goTo([...others.graphics.toArray(), g.point]) } catch { /* interrupted */ }
+  }
+
+  // Video: hls.js, or native HLS (Safari).
+  const video = document.createElement('video')
+  Object.assign(video, { muted: true, playsInline: true, autoplay: true, controls: true })
+  video.setAttribute('aria-label', `Live feed: ${cam.name}`)
+  host.appendChild(video)
+  let hls = null, attempts = 0, timer = null
+  const liveEdge = () => {
+    if (hls?.liveSyncPosition != null) return hls.liveSyncPosition
+    const r = video.seekable
+    return r?.length ? r.end(r.length - 1) - 3 : null
+  }
+  const status = () => {
+    if (!message.hidden) return
+    const edge = liveEdge()
+    const behind = edge != null ? edge - video.currentTime : null
+    if (video.paused) setLive('paused', `Paused · ${cam.name}`)
+    else if (behind != null && behind > (Number(cfg.liveEdgeToleranceSeconds) || 6) + 4) setLive('behind', `${Math.round(behind)} s behind live · ${cam.name}`)
+    else setLive('live', `Playing live · ${cam.name}`)
+    goLiveButton.hidden = !(video.paused || (behind != null && behind > (Number(cfg.liveEdgeToleranceSeconds) || 6) + 4))
+  }
+  const retryLater = (why) => {
+    const delay = Math.min(30000, 2000 * 2 ** attempts++)
+    showMessage(`${why} Retrying in ${Math.round(delay / 1000)} s…`, { error: true })
+    setLive('offline', 'Camera feed not responding')
+    clearTimeout(timer)
+    timer = setTimeout(play, delay)
+  }
+  function play () {
+    showMessage('Connecting to the camera…')
+    setLive('buffering', `Connecting · ${cam.name}`)
+    hls?.destroy()
+    hls = null
+    if (window.Hls?.isSupported()) {
+      hls = new window.Hls({ lowLatencyMode: true, liveSyncDurationCount: 3, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 4, fragLoadingMaxRetry: 4 })
+      hls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}))
+      hls.on(window.Hls.Events.ERROR, (_, data) => {
+        if (!data.fatal) return
+        if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError()
+        retryLater(data.type === window.Hls.ErrorTypes.NETWORK_ERROR ? 'The camera feed is not responding.' : 'The camera feed could not be played.')
+      })
+      hls.loadSource(cam.hls)
+      hls.attachMedia(video)
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = cam.hls
+      video.play().catch(() => {})
+    } else {
+      showMessage('This browser cannot play HLS video.', { error: true })
+      setLive('offline', 'Unsupported browser')
+    }
+  }
+  video.addEventListener('playing', () => { attempts = 0; message.hidden = true; status() })
+  video.addEventListener('error', () => { if (!hls) retryLater('The camera feed could not be played.') })
+  for (const name of ['timeupdate', 'pause', 'waiting']) video.addEventListener(name, status)
+  goLiveButton.addEventListener('click', () => {
+    const edge = liveEdge()
+    if (edge != null) video.currentTime = edge
+    video.play().catch(() => {})
+  })
+  if (!window.Hls) {
+    await loadScript(HLS_JS).catch((e) => { if (!video.canPlayType('application/vnd.apple.mpegurl')) throw e })
+  }
+  play()
+}
+
 function fatal (e) {
   showMessage(`Something went wrong: ${e?.message ?? e}`, { error: true })
   setLive('offline', 'Not connected')
@@ -329,8 +526,9 @@ function fatal (e) {
 
 async function start () {
   await mapEl.viewOnReady()
-  patchFollow(mapEl.view)
   reactiveUtils.when(() => mapEl.view.constraints.effectiveLODs?.length, () => allowCloserZoom(mapEl.view), { once: true, initial: true })
+  if (cameraId || cameraHls) return startCamera()
+  patchFollow(mapEl.view)
   projectOperator.load().catch(() => {})
   zoomButton.addEventListener('click', () => zoomToVideo())
   if (!cfg.videoItemId && !cfg.videoLayerUrl) {

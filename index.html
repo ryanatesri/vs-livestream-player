@@ -22,7 +22,8 @@
     #side { flex: 45 1 0; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--surface); }
     #player-host { flex: 60 1 0; min-height: 180px; position: relative; background: #000; }
     arcgis-video-player { width: 100%; height: 100%; }
-    #live-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.75rem; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface-alt); font-size: 0.8125rem; }
+    #player-host video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+    #live-bar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.45rem 0.75rem; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface-alt); font-size: 0.8125rem; }
     #live-badge { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.06em; padding: 0.15rem 0.45rem; border-radius: 3px; background: var(--unknown); color: #071824; }
     #live-badge::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
     #live-badge.live { background: var(--critical); color: #fff; }
@@ -72,13 +73,15 @@
         <span id="live-badge">OFFLINE</span>
         <span id="live-text" aria-live="polite">Connecting to the stream…</span>
         <button id="go-live" class="btn secondary" type="button" hidden>Go live</button>
+        <button id="zoom-camera" class="btn" type="button" hidden>Zoom to camera</button>
+        <button id="back-to-stream" class="btn secondary" type="button" hidden title="Play the Video Server live stream">Video Server stream</button>
       </div>
       <div id="panels">
-        <h2>Telemetry</h2>
+        <h2 id="panel-title">Telemetry</h2>
         <dl id="telemetry-list"><dt>Status</dt><dd>Appears as the stream plays.</dd></dl>
       </div>
     </section>
   </main>
-  <script type="module" src="app.js?v=20261215a"></script>
+  <script type="module" src="app.js?v=20261215b"></script>
 </body>
 </html>
