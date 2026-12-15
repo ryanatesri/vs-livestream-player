@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Live Video</title>
+  <link rel="stylesheet" href="https://js.arcgis.com/5.2/esri/themes/dark/main.css" />
+  <script src="config.js?v=20261215a"></script>
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+  <script type="module" src="https://js.arcgis.com/5.2/map-components/"></script>
+  <style>
+    :root {
+      /* Operational dark palette (arcgis-operational-ui-design defaults). */
+      --brand: #003B5C; --page: #071824; --surface: #0C2231; --surface-alt: #123247; --accent: #F2A900;
+      --text: #F4F7F9; --muted: #AFC3CF; --border: #28495B; --focus: #8BD3FF;
+      --critical: #D9364F; --warning: #F2C94C; --unknown: #8796A0;
+      --calcite-color-brand: var(--accent);
+    }
+    html, body { margin: 0; height: 100%; background: var(--page); color: var(--text); font-family: "Avenir Next", "Segoe UI", Arial, sans-serif; }
+    #app { display: flex; height: 100%; }
+    #map { flex: 55 1 0; min-width: 0; height: 100%; }
+    #side { flex: 45 1 0; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--surface); }
+    #player-host { flex: 60 1 0; min-height: 180px; position: relative; background: #000; }
+    arcgis-video-player { width: 100%; height: 100%; }
+    #live-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.75rem; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface-alt); font-size: 0.8125rem; }
+    #live-badge { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.06em; padding: 0.15rem 0.45rem; border-radius: 3px; background: var(--unknown); color: #071824; }
+    #live-badge::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
+    #live-badge.live { background: var(--critical); color: #fff; }
+    #live-badge.behind { background: var(--warning); color: #071824; }
+    #live-text { flex: 1 1 auto; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #panels { flex: 40 1 0; min-height: 0; overflow: auto; font-size: 0.8125rem; padding: 0.75rem 1rem; }
+    #panels h2 { font-size: 0.8125rem; font-weight: 600; margin: 0 0 0.5rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    #telemetry-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+    #telemetry-list dt { color: var(--muted); }
+    #telemetry-list dd { margin: 0; font-variant-numeric: tabular-nums; }
+    #message { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 1rem; align-items: center; justify-content: center; padding: 1.5rem; text-align: center; font-size: 0.9rem; color: var(--text); background: var(--surface); }
+    #message.error { color: #ff9aa8; }
+    .btn { font: inherit; font-size: 0.8125rem; padding: 0.35rem 0.8rem; border: 1px solid var(--accent); border-radius: 4px; background: var(--accent); color: #071824; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn.secondary { background: transparent; color: var(--accent); }
+    .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    #signin { font-size: 0.9rem; padding: 0.6rem 1.2rem; }
+    #zoom-to-video { background: var(--calcite-color-foreground-1, #2b2b2b); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); --calcite-action-background-color: var(--calcite-color-foreground-1, #2b2b2b); }
+    [hidden] { display: none !important; }
+    @media (max-width: 760px) {
+      #app { flex-direction: column; }
+      #map { flex: 1 1 45%; height: auto; }
+      #side { flex: 1 1 55%; border-left: 0; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body class="calcite-mode-dark">
+  <main id="app">
+    <arcgis-map id="map" basemap="satellite" center="-98,39" zoom="3" aria-label="Map">
+      <arcgis-zoom slot="top-left"></arcgis-zoom>
+      <arcgis-home slot="top-left"></arcgis-home>
+      <calcite-action id="zoom-to-video" slot="top-left" icon="zoom-to-object" text="Zoom to video" title="Zoom to video" scale="m" hidden></calcite-action>
+      <arcgis-compass slot="top-left"></arcgis-compass>
+      <arcgis-fullscreen slot="top-left"></arcgis-fullscreen>
+      <arcgis-search slot="top-right"></arcgis-search>
+      <arcgis-expand slot="top-right" expand-tooltip="Layers" group="tools"><arcgis-layer-list></arcgis-layer-list></arcgis-expand>
+      <arcgis-expand slot="top-right" expand-tooltip="Basemaps" expand-icon="basemap" group="tools"><arcgis-basemap-gallery></arcgis-basemap-gallery></arcgis-expand>
+      <arcgis-scale-bar slot="bottom-left"></arcgis-scale-bar>
+    </arcgis-map>
+    <section id="side" aria-label="Live video">
+      <div id="player-host">
+        <div id="message" role="status">
+          <div id="message-text">Loading…</div>
+          <button id="signin" class="btn" type="button" hidden>Sign in</button>
+        </div>
+      </div>
+      <div id="live-bar">
+        <span id="live-badge">OFFLINE</span>
+        <span id="live-text" aria-live="polite">Connecting to the stream…</span>
+        <button id="go-live" class="btn secondary" type="button" hidden>Go live</button>
+      </div>
+      <div id="panels">
+        <h2>Telemetry</h2>
+        <dl id="telemetry-list"><dt>Status</dt><dd>Appears as the stream plays.</dd></dl>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="app.js?v=20261215a"></script>
+</body>
+</html>

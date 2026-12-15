@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Signing in…</title>
+</head>
+<body>
+  <p>Signing in…</p>
+  <script>
+    // OAuth redirect target for the ArcGIS Maps SDK IdentityManager popup sign-in.
+    (function () {
+      if (window.opener) {
+        if (location.hash) {
+          window.opener.dispatchEvent(new CustomEvent('arcgis:auth:hash', { detail: location.hash }))
+        } else if (location.search) {
+          window.opener.dispatchEvent(new CustomEvent('arcgis:auth:location:search', { detail: location.search }))
+        }
+      }
+      window.close()
+    })()
+  </script>
+</body>
+</html>
