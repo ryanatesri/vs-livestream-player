@@ -443,7 +443,10 @@ async function startCamera () {
     zoomButton.hidden = false
     zoomButton.addEventListener('click', zoomToCamera)
     // Start with every camera in view, the selected one highlighted; "Zoom to camera" goes in close.
-    try { await view.goTo([...others.graphics.toArray(), g.point]) } catch { /* interrupted */ }
+    try {
+      await view.goTo([...others.graphics.toArray(), g.point])
+      await view.goTo({ zoom: view.zoom - 0.7 }, { animate: false })
+    } catch { /* interrupted */ }
   }
 
   // Video: hls.js, or native HLS (Safari).
