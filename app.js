@@ -335,18 +335,9 @@ const cameraId = cleanParam('cam')
 const cameraHls = cleanParam('hls')
 const zoomCameraButton = document.getElementById('zoom-camera')
 const backButton = document.getElementById('back-to-stream')
-const HLS_JS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js'
+// ES module build: the Maps SDK defines a global AMD `define`, so the UMD bundle would never set window.Hls.
+const HLS_JS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.mjs'
 const COLORS = { camera: [242, 169, 0], selected: [217, 54, 79], outline: [255, 255, 255] }
-
-function loadScript (src) {
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script')
-    s.src = src
-    s.onload = resolve
-    s.onerror = () => reject(new Error(`could not load ${src}`))
-    document.head.appendChild(s)
-  })
-}
 
 // Point `meters` from (lon, lat) along `bearing` degrees from north, on a sphere.
 function destination (lon, lat, bearing, meters) {
@@ -460,7 +451,7 @@ async function startCamera () {
   Object.assign(video, { muted: true, playsInline: true, autoplay: true, controls: true })
   video.setAttribute('aria-label', `Live feed: ${cam.name}`)
   host.appendChild(video)
-  let hls = null, attempts = 0, timer = null
+  let hls = null, attempts = 0, timer = null, Hls = null
   const liveEdge = () => {
     if (hls?.liveSyncPosition != null) return hls.liveSyncPosition
     const r = video.seekable
@@ -487,13 +478,13 @@ async function startCamera () {
     setLive('buffering', `Connecting · ${cam.name}`)
     hls?.destroy()
     hls = null
-    if (window.Hls?.isSupported()) {
-      hls = new window.Hls({ lowLatencyMode: true, liveSyncDurationCount: 3, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 4, fragLoadingMaxRetry: 4 })
-      hls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}))
-      hls.on(window.Hls.Events.ERROR, (_, data) => {
+    if (Hls?.isSupported()) {
+      hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 3, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 4, fragLoadingMaxRetry: 4 })
+      hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}))
+      hls.on(Hls.Events.ERROR, (_, data) => {
         if (!data.fatal) return
-        if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError()
-        retryLater(data.type === window.Hls.ErrorTypes.NETWORK_ERROR ? 'The camera feed is not responding.' : 'The camera feed could not be played.')
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError()
+        retryLater(data.type === Hls.ErrorTypes.NETWORK_ERROR ? 'The camera feed is not responding.' : 'The camera feed could not be played.')
       })
       hls.loadSource(cam.hls)
       hls.attachMedia(video)
@@ -513,8 +504,10 @@ async function startCamera () {
     if (edge != null) video.currentTime = edge
     video.play().catch(() => {})
   })
-  if (!window.Hls) {
-    await loadScript(HLS_JS).catch((e) => { if (!video.canPlayType('application/vnd.apple.mpegurl')) throw e })
+  try {
+    Hls = (await import(HLS_JS)).default
+  } catch (e) {
+    if (!video.canPlayType('application/vnd.apple.mpegurl')) throw e
   }
   play()
 }
